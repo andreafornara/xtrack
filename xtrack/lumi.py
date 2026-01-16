@@ -203,45 +203,63 @@ def luminosity(f, nb,
                                    -sigma_integration*sigma_z, sigma_integration*sigma_z,-sigma_integration*sigma_z/c, sigma_integration*sigma_z/c)
         L0=f*N1*N2*nb * clight/2/np.pi**(2)*integral[0]
 
-    elif crab_crossing is not None and 'phi_crab_x_1' in crab_crossing:
+    elif crab_crossing is not None and "phi_crab_x_1" in crab_crossing:
 
-        raise ValueError('Not implemented yet') # Needs testing
-
-        phi_crab_x_1 = crab_crossing['phi_crab_x_1']
-        phi_crab_y_1 = crab_crossing['phi_crab_y_1']
-        phi_crab_x_2 = crab_crossing['phi_crab_x_2']
-        phi_crab_y_2 = crab_crossing['phi_crab_y_2']
+        phi_crab_x_1 = crab_crossing["phi_crab_x_1"]
+        phi_crab_y_1 = crab_crossing["phi_crab_y_1"]
+        phi_crab_x_2 = crab_crossing["phi_crab_x_2"]
+        phi_crab_y_2 = crab_crossing["phi_crab_y_2"]
 
         def mx1(s, t):
-            '''The mu_x of B1 as straight line'''
-            return x_1 + px_1 * s + phi_crab_x_1 * clight * t
-
+            """The mu_x of B1 as straight line"""
+            # This was the old code (not correct )
+            # return x_1 + px_1 * s + phi_crab_x_1 * clight * t
+            # TODO: we have dx_zeta but we need dpx_zeta
+            # TODO: we need to condider the RF curvature
+            # TODO: let's verify with Gianni the simmetry the the t sign...
+            return x_1 + px_1 * s + phi_crab_x_1 * (s - br_1 * clight * t) 
+     
         def my1(s, t):
-            '''The mu_y of B1 as straight line'''
-            return y_1 + py_1 * s + phi_crab_y_1 * clight * t
+            """The mu_y of B1 as straight line"""
+            # return y_1 + py_1 * s + phi_crab_y_1 * clight * t
+            return y_1 + py_1 * s + phi_crab_y_1 * (s - br_1 * clight * t) 
+
 
         # Signs of the crab terms are guessed...
         def mx2(s, t):
-            '''The mu_x of B2 as straight line'''
-            return x_2 + px_2 * s + phi_crab_x_2 * clight * t
+            """The mu_x of B2 as straight line"""
+            # return x_2 + px_2 * s + phi_crab_x_2 * clight * t
+            return x_2 + px_2 * s + phi_crab_x_2 * (s + br_2 * clight * t) 
 
         def my2(s, t):
-            '''The mu_y of B2 as straight line'''
-            return y_2 + py_2 * s + phi_crab_y_2 * clight * t
+            """The mu_y of B2 as straight line"""
+            # return y_2 + py_2 * s + phi_crab_y_2 * clight * t
+            return y_2 + py_2 * s + phi_crab_y_2 * (s + br_2 * clight * t)
+        
+        def kernel_double_integral(s, t):
+            return (
+                np.exp(
+                    0.5
+                    * (
+                        -((mx1(s, t) - mx2(s, t)) ** 2) / (sx1(s) ** 2 + sx2(s) ** 2)
+                        - (my1(s, t) - my2(s, t)) ** 2 / (sy1(s) ** 2 + sy2(s) ** 2)
+                        - (-br_1 * clight * t + s) ** 2 / (sigma_z1**2)
+                        - (br_2 * clight * t + s) ** 2 / (sigma_z2**2)
+                    )
+                )
+                / np.sqrt((sx1(s) ** 2 + sx2(s) ** 2) * (sy1(s) ** 2 + sy2(s) ** 2))
+                / sigma_z1
+                / sigma_z2
+            )
 
-        def kernel_double_integral(t, s):
-            return np.exp(0.5*(-(mx1(s, t) - mx2(s, t))**2/(sx1(s)**2 + sx2(s)**2) \
-                               -(my1(s, t) - my2(s, t))**2/(sy1(s)**2 + sy2(s)**2) \
-                               -(-br_1*clight * t+s)**2/(sigma_z1**2) \
-                               -( br_2*clight * t+s)**2/(sigma_z2**2))) \
-        /np.sqrt((sx1(s)**2 + sx2(s)**2)*(sy1(s)**2 + sy2(s)**2))/sigma_z1/sigma_z2
-
-        integral=integrate.dblquad((lambda t, s: kernel_double_integral(t, s)),
-                                   -sigma_integration*sigma_z,
-                                   sigma_integration*sigma_z,
-                                   -sigma_integration*sigma_z/clight,
-                                   sigma_integration*sigma_z/clight)
-        L0=f*N1*N2*nb * clight/2/np.pi**(2)*integral[0]
+        integral = integrate.dblquad(
+            (lambda t, s: kernel_double_integral(s, t)),
+            -sigma_integration * sigma_z,
+            sigma_integration * sigma_z,
+            -sigma_integration * sigma_z / clight,
+            sigma_integration * sigma_z / clight,
+        )
+        L0 = f * N1 * N2 * nb * clight / 2 / np.pi ** (2) * integral[0]
 
     else:
         def mx1(s):
